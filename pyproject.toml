@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ansible-lint-no-dynamic-add-host"
+version = "1.0.0"
+description = "Custom ansible-lint rule to detect add_host usage that creates new managed nodes in memory"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [
+  { name = Hugo F. Gonzalez", email = "hgonzale@redhat.com" }
+]
+dependencies = [
+  "ansible-lint",
+]
+
+[project.optional-dependencies]
+test = [
+  "pytest",
+]
+
+[tool.setuptools]
+packages = ["ansiblelint.rules.custom.no_dynamic_add_host"]
+
+[tool.setuptools.package-dir]
+"ansiblelint.rules.custom.no_dynamic_add_host" = "."
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
