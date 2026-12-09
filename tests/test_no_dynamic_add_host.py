@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import inspect
 from pathlib import Path
 from textwrap import dedent
 
 import pytest
+from ansiblelint.app import get_app
 from ansiblelint.rules import RulesCollection
 from ansiblelint.runner import Runner
 
@@ -15,7 +17,12 @@ from NoDynamicAddHostRule import NoDynamicAddHostRule
 @pytest.fixture(name="rules_collection")
 def fixture_rules_collection() -> RulesCollection:
     """Return a RulesCollection containing only NoDynamicAddHostRule."""
-    collection = RulesCollection()
+    # Newer ansible-lint releases require an ``app`` argument; older ones
+    # do not accept it.
+    if "app" in inspect.signature(RulesCollection.__init__).parameters:
+        collection = RulesCollection(app=get_app(offline=True))
+    else:
+        collection = RulesCollection()
     collection.register(NoDynamicAddHostRule())
     return collection
 

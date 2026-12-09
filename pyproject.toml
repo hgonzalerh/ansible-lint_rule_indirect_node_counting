@@ -9,7 +9,7 @@ description = "Custom ansible-lint rule to detect add_host usage that creates ne
 readme = "README.md"
 requires-python = ">=3.10"
 authors = [
-  { name = Hugo F. Gonzalez", email = "hgonzale@redhat.com" }
+  { name = "Hugo F. Gonzalez", email = "hgonzale@redhat.com" }
 ]
 dependencies = [
   "ansible-lint",

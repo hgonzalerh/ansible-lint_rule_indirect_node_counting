@@ -68,7 +68,7 @@ This rule is best used within CI/CD pipelines, GitHub Actions, or other automate
 Install the package directly from Git using `pip` (this installs the rule into `ansiblelint.rules.custom` so `ansible-lint` discovers it automatically):
 
 ```bash
-pip install git+[https://github.com/hgonzalerh/](https://github.com/hgonzalerh/)<repo-name>.git
+pip install git+https://github.com/hgonzalerh/ansible-lint_rule_indirect_node_counting.git
 ```
 
 Or install from a local clone of this repository:
@@ -77,11 +77,18 @@ Or install from a local clone of this repository:
 pip install .
 ```
 
-To also install the test dependencies (`pytest`):
+To also install the test dependencies (`pytest`) for development:
 
 ```bash
 pip install -e ".[test]"
 ```
+
+> **Note:** An editable install (`pip install -e`) is not picked up by
+> `ansible-lint`'s automatic discovery, because `ansible-lint` scans the
+> `ansiblelint/rules/custom/` directory on disk and an editable install does not
+> place files there. When developing, either use a regular install
+> (`pip install ".[test]"`) or point `ansible-lint` at the repository with `-r`
+> (see [Without Installing](#without-installing-command-line)).
 
 Verify that `ansible-lint` registered the rule:
 
@@ -129,7 +136,7 @@ pytest -v
 
 Because AAP OPA Policy Enforcement evaluates job launch metadata rather than playbook source code, enforce this rule end-to-end by:
 
-1. Installing this package in your CI environment (`pip install git+https://github.com/hgonzalerh/<repo-name>.git`) and running `ansible-lint` as a required status check on pull requests to your protected branches.
+1. Installing this package in your CI environment (`pip install git+https://github.com/hgonzalerh/ansible-lint_rule_indirect_node_counting.git`) and running `ansible-lint` as a required status check on pull requests to your protected branches.
 2. Configuring an AAP OPA Rego policy to restrict Job Templates to only execute playbooks from those approved repositories and protected branches.
 
 ## Author & Acknowledgments
