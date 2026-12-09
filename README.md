@@ -4,10 +4,10 @@ A custom [ansible-lint](https://ansible.readthedocs.io/projects/lint/) rule that
 
 ## Rule Details
 
-* **Rule ID:** `no-dynamic-add-host`
-* **Severity:** `MEDIUM`
-* **Tags:** `security`, `inventory`
-* **Description:** Usage of `add_host` likely creates new managed nodes in memory that were absent in the starting inventory.
+- **Rule ID:** `no-dynamic-add-host`
+- **Severity:** `MEDIUM`
+- **Tags:** `security`, `inventory`
+- **Description:** Usage of `add_host` likely creates new managed nodes in memory that were absent in the starting inventory.
 
 ### Logic
 
@@ -49,34 +49,67 @@ This rule is best used within CI/CD pipelines, GitHub Actions, or other automate
 
 ```text
 .
-├── NoDynamicAddHostRule.py       # Custom ansible-lint rule implementation
-├── test_no_dynamic_add_host.py   # Pytest suite covering YAML & Jinja2 edge cases
-└── README.md
+├── __init__.py                       # Package marker
+├── NoDynamicAddHostRule.py           # Custom ansible-lint rule implementation
+├── pyproject.toml                    # Python packaging and pytest configuration
+├── README.md
+└── tests/
+    └── test_no_dynamic_add_host.py   # Pytest suite covering YAML & Jinja2 edge cases
 ```
 
 ## Requirements
 
-* Python 3.10+
-* `ansible-lint`
-* `pytest` (for running the test suite)
+- Python 3.10+
+- `ansible-lint` (installed automatically when installing this package via `pip`)
+- `pytest` (optional, for running the test suite)
+
+## Installation
+
+Install the package directly from Git using `pip` (this installs the rule into `ansiblelint.rules.custom` so `ansible-lint` discovers it automatically):
 
 ```bash
-pip install ansible-lint pytest
+pip install git+[https://github.com/hgonzalerh/](https://github.com/hgonzalerh/)<repo-name>.git
+```
+
+Or install from a local clone of this repository:
+
+```bash
+pip install .
+```
+
+To also install the test dependencies (`pytest`):
+
+```bash
+pip install -e ".[test]"
+```
+
+Verify that `ansible-lint` registered the rule:
+
+```bash
+ansible-lint -L | grep no-dynamic-add-host
 ```
 
 ## Usage
 
-### Command Line
+### Automatic Discovery (Recommended)
 
-Pass the directory containing `NoDynamicAddHostRule.py` to `ansible-lint` using the `-r` flag:
+When installed via `pip`, the rule is enabled automatically alongside the built-in rules. Run `ansible-lint` as usual:
+
+```bash
+ansible-lint playbook.yml
+```
+
+### Without Installing (Command Line)
+
+If you prefer not to install the package, pass the repository directory to `ansible-lint` using the `-r` flag:
 
 ```bash
 ansible-lint -r /path/to/this/repo playbook.yml
 ```
 
-### Configuration File (`.ansible-lint`)
+### Without Installing (`.ansible-lint`)
 
-To load the rule automatically in your Ansible project, add the path to `rulesdir` in your `.ansible-lint` file:
+Alternatively, add the repository path to `rulesdir` in your project's `.ansible-lint` configuration file:
 
 ```yaml
 ---
@@ -86,22 +119,20 @@ rulesdir:
 
 ## Running Tests
 
-Run the `pytest` suite to verify all YAML, module namespace, and Jinja2 edge cases:
+Install the test dependencies (`pip install -e ".[test]"`) and run `pytest` from the repository root:
 
 ```bash
-pytest -v test_no_dynamic_add_host.py
+pytest -v
 ```
 
 ## Enforcing in Ansible Automation Platform (AAP)
 
 Because AAP OPA Policy Enforcement evaluates job launch metadata rather than playbook source code, enforce this rule end-to-end by:
 
-1. Running `ansible-lint -r /path/to/this/repo` as a required CI status check on pull requests to your protected branches.
+1. Installing this package in your CI environment (`pip install git+https://github.com/hgonzalerh/<repo-name>.git`) and running `ansible-lint` as a required status check on pull requests to your protected branches.
 2. Configuring an AAP OPA Rego policy to restrict Job Templates to only execute playbooks from those approved repositories and protected branches.
-
 
 ## Author & Acknowledgments
 
-* **Author:** Hugo F. Gonzalez ([@hgonzalerh](https://github.com/hgonzalerh))
-* **AI Disclaimer:** This rule, test suite, and documentation were developed with the assistance of Gemini Neon.
-* 
+- **Author:** Hugo F. Gonzalez ([@hgonzalerh](https://github.com/hgonzalerh))
+- **AI Disclaimer:** This rule, test suite, and documentation were developed with the assistance of Gemini Neon.
