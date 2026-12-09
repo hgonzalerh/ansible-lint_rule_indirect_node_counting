@@ -98,3 +98,10 @@ Because AAP OPA Policy Enforcement evaluates job launch metadata rather than pla
 
 1. Running `ansible-lint -r /path/to/this/repo` as a required CI status check on pull requests to your protected branches.
 2. Configuring an AAP OPA Rego policy to restrict Job Templates to only execute playbooks from those approved repositories and protected branches.
+
+
+## Author & Acknowledgments
+
+* **Author:** Hugo F. Gonzalez ([@hgonzalerh](https://github.com/hgonzalerh))
+* **AI Disclaimer:** This rule, test suite, and documentation were developed with the assistance of Gemini Neon.
+* 
