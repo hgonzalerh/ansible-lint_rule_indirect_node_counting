@@ -1,0 +1,87 @@
+# EXAMPLE ONLY - this file does not run in this repository.
+#
+# Azure Pipelines runs a YAML file only after someone creates a pipeline that
+# points at it. To use it, copy it to YOUR Ansible content repository (for
+# example as azure-pipelines.yml at its root), copy ../requirements-lint.txt to
+# that repository's root, and create a pipeline from the file
+# (Pipelines > New pipeline > "Existing Azure Pipelines YAML file").
+#
+# What it does:
+#   1. Installs ansible-lint plus the no-dynamic-add-host custom rule.
+#   2. Fails fast if the custom rule was not registered (so a broken install
+#      can never turn into a silently "green" pipeline).
+#   3. Lints the repository and fails the run on any violation.
+#   4. Publishes the results as a SARIF file in a pipeline artifact named
+#      "CodeAnalysisLogs". That is the artifact name the "SARIF SAST Scans Tab"
+#      Marketplace extension reads, if you want the findings shown in a
+#      "Scans" tab of the run.
+
+# CI trigger: run on every push to main.
+trigger:
+  branches:
+    include:
+      - main
+
+# Pull request validation:
+#   - Azure Repos Git: you cannot configure a PR trigger in YAML. Instead, add a
+#     "Build validation" branch policy on main that runs this pipeline, and make
+#     it Required so non-compliant playbooks cannot be merged.
+#   - GitHub / Bitbucket Cloud repositories: the "pr:" block below is used.
+pr:
+  branches:
+    include:
+      - main
+
+jobs:
+  - job: ansible_lint
+    displayName: ansible-lint
+    timeoutInMinutes: 15
+    pool:
+      # Microsoft-hosted agent. "ubuntu-latest" currently maps to Ubuntu 24.04;
+      # naming the exact version keeps runs reproducible when "latest" moves.
+      vmImage: ubuntu-24.04
+
+    variables:
+      PIP_CACHE_DIR: $(Pipeline.Workspace)/.pip
+
+    steps:
+      - checkout: self
+        fetchDepth: 1  # linting needs only the latest commit
+
+      - task: UsePythonVersion@0
+        displayName: Use Python 3.14
+        inputs:
+          versionSpec: "3.14"
+          addToPath: true
+
+      - task: Cache@2
+        displayName: Cache pip downloads
+        inputs:
+          # New cache whenever a pinned version in requirements-lint.txt changes.
+          key: 'pip | "$(Agent.OS)" | requirements-lint.txt'
+          restoreKeys: |
+            pip | "$(Agent.OS)"
+          path: $(PIP_CACHE_DIR)
+
+      - script: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-lint.txt
+        displayName: Install ansible-lint and the custom rule
+
+      - script: |
+          ansible-lint --nocolor -L | grep -q 'no-dynamic-add-host' \
+            || { echo "##vso[task.logissue type=error]Custom rule no-dynamic-add-host is not registered"; exit 1; }
+        displayName: Verify the custom rule is registered
+
+      # Runs every enabled rule, including the custom one. To run ONLY the
+      # custom rule, add:  -t no-dynamic-add-host
+      - script: ansible-lint --sarif-file "$(Build.ArtifactStagingDirectory)/ansible-lint.sarif"
+        displayName: Run ansible-lint
+
+      - task: PublishPipelineArtifact@1
+        displayName: Publish SARIF results
+        # Publish the findings even (especially) when linting failed.
+        condition: succeededOrFailed()
+        inputs:
+          targetPath: $(Build.ArtifactStagingDirectory)
+          artifact: CodeAnalysisLogs

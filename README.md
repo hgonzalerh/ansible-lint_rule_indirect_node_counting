@@ -45,6 +45,8 @@ The rule inspects all tasks invoking `add_host`, `ansible.builtin.add_host`, or 
 
 This rule is best used within CI/CD pipelines, GitHub Actions, or other automated validation workflows for Ansible content. Running it as a required check before merging or deploying playbooks helps prevent executing code that could inadvertently trigger **Ansible Automation Platform (AAP) indirect node counting**, protecting your organization from exceeding subscription limits or incurring unexpected charges in Cloud Managed AAP.
 
+Ready-to-copy pipeline examples for **GitHub Actions**, **GitLab CI/CD** and **Azure Pipelines** are in [`ci-examples/`](ci-examples/README.md).
+
 ## Repository Structure
 
 ```text
@@ -53,6 +55,12 @@ This rule is best used within CI/CD pipelines, GitHub Actions, or other automate
 ├── NoDynamicAddHostRule.py           # Custom ansible-lint rule implementation
 ├── pyproject.toml                    # Python packaging and pytest configuration
 ├── README.md
+├── ci-examples/                      # Example pipelines (not run in this repo)
+│   ├── README.md
+│   ├── requirements-lint.txt         # Pinned ansible-lint + this rule
+│   ├── github-actions/ansible-lint.yml
+│   ├── gitlab/.gitlab-ci.yml
+│   └── azure-pipelines/azure-pipelines.yml
 └── tests/
     └── test_no_dynamic_add_host.py   # Pytest suite covering YAML & Jinja2 edge cases
 ```

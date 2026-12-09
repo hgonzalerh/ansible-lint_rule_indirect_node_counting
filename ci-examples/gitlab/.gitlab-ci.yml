@@ -1,0 +1,77 @@
+# EXAMPLE ONLY - this file does not run in this repository.
+#
+# GitLab only runs the .gitlab-ci.yml at the root of a GitLab project. To use
+# it, copy it to the root of YOUR Ansible content project (or merge the
+# "ansible-lint" job into your existing .gitlab-ci.yml), and copy
+# ../requirements-lint.txt to that project's root.
+#
+# What it does:
+#   1. Installs ansible-lint plus the no-dynamic-add-host custom rule.
+#   2. Fails fast if the custom rule was not registered (so a broken install
+#      can never turn into a silently "green" pipeline).
+#   3. Lints the project and fails the job on any violation.
+#   4. Publishes a Code Quality report, so findings appear in the merge
+#      request widget and in the pipeline's "Code Quality" tab.
+#
+# Enable "Settings > Merge requests > Pipelines must succeed" so non-compliant
+# playbooks cannot be merged.
+
+# Run merge request pipelines when an MR is open and branch pipelines
+# otherwise, without creating duplicate pipelines for the same commit.
+# (Pattern from GitLab's docs: "Switch between branch pipelines and merge
+# request pipelines".)
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+  auto_cancel:
+    on_new_commit: interruptible  # cancel superseded runs of interruptible jobs
+
+# Shared job settings live under "default:". Defining image, cache, etc. at the
+# top level of the file is deprecated.
+default:
+  # The full (non-slim) image is used because it includes git, which pip needs
+  # to install the custom rule from its Git repository.
+  image: python:3.14
+  # GitLab.com hosted runner (2 vCPU / 8 GB, the default size). On self-managed
+  # GitLab, replace this with a tag of one of your own runners.
+  tags:
+    - saas-linux-small-amd64
+  interruptible: true
+
+stages:
+  - lint
+
+variables:
+  # Keep pip's download cache inside the project directory so it can be cached.
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+
+ansible-lint:
+  stage: lint
+  timeout: 15m
+  cache:
+    key:
+      files:
+        - requirements-lint.txt  # new cache whenever a pinned version changes
+    paths:
+      - .cache/pip
+  before_script:
+    - python -m pip install --upgrade pip
+    - python -m pip install -r requirements-lint.txt
+    # Verify the custom rule is registered.
+    - ansible-lint --nocolor -L | grep -q 'no-dynamic-add-host' || { echo "Custom rule no-dynamic-add-host is not registered"; exit 1; }
+  script:
+    # 1) Machine-readable report for GitLab Code Quality. ansible-lint's
+    #    "codeclimate" format matches GitLab's Code Quality report format.
+    #    "|| true" because pass/fail is decided by the next command.
+    - ansible-lint --nocolor -f codeclimate > gl-code-quality-report.json || true
+    # 2) Human-readable output in the job log; its exit code decides the job
+    #    status. To run ONLY the custom rule, add:  -t no-dynamic-add-host
+    - ansible-lint
+  artifacts:
+    when: always  # publish the report even (especially) when linting failed
+    expire_in: 1 week
+    reports:
+      codequality: gl-code-quality-report.json
