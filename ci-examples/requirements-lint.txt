@@ -1,0 +1,14 @@
+# Lint toolchain shared by all CI examples in this directory.
+#
+# Copy this file to the root of YOUR Ansible content repository. Pinning exact
+# versions keeps CI results reproducible, and the CI examples use this file as
+# their dependency-cache key, so the cache refreshes whenever you bump a pin.
+# Dependabot and Renovate can both keep these pins up to date for you.
+
+# ansible-lint itself (it brings in a compatible ansible-core).
+ansible-lint==26.11.1
+
+# The custom rule, pinned to an immutable commit rather than a moving branch,
+# so a change in this repository can never silently change your CI results.
+# Replace the SHA with the commit (or a release tag) you have reviewed.
+ansible-lint-no-dynamic-add-host @ git+https://github.com/hgonzalerh/ansible-lint_rule_indirect_node_counting.git@d16896aa054a9e1eabde7bfc498780dcbbb5bb20

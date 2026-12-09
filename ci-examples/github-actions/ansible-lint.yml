@@ -1,0 +1,87 @@
+# EXAMPLE ONLY - this file does not run in this repository.
+#
+# GitHub Actions only runs workflows stored in .github/workflows/. To use it,
+# copy it to .github/workflows/ansible-lint.yml in YOUR Ansible content
+# repository, and copy ../requirements-lint.txt to that repository's root.
+#
+# What it does:
+#   1. Installs ansible-lint plus the no-dynamic-add-host custom rule.
+#   2. Fails fast if the custom rule was not registered (so a broken install
+#      can never turn into a silently "green" pipeline).
+#   3. Lints the repository and fails the check on any violation.
+#   4. Uploads the results as SARIF, so findings show up in the
+#      "Security > Code scanning" tab and inline on pull requests.
+#
+# Make this workflow's job a *required status check* in your branch protection
+# rules (or repository rulesets) so non-compliant playbooks cannot be merged.
+
+name: Ansible Lint
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:  # allow manual runs from the Actions tab
+
+# Least privilege: the default GITHUB_TOKEN may only read the repository.
+# Jobs that need more ask for it explicitly below.
+permissions:
+  contents: read
+
+# Cancel an in-progress run when a newer commit is pushed to the same branch/PR.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ansible-lint:
+    name: ansible-lint
+    # GitHub-hosted runner. "ubuntu-latest" also works; naming the exact
+    # version keeps runs reproducible when "latest" moves to a newer release.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write  # needed only to upload SARIF to code scanning
+
+    steps:
+      # Third-party actions are pinned to a full commit SHA (with the version in
+      # a comment), as recommended by GitHub's security hardening guide: tags
+      # can be moved, commit SHAs cannot. Dependabot can update these pins.
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false  # do not leave the token in .git/config
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: requirements-lint.txt
+
+      - name: Install ansible-lint and the custom rule
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-lint.txt
+
+      - name: Verify the custom rule is registered
+        run: |
+          ansible-lint --nocolor -L | grep -q 'no-dynamic-add-host' \
+            || { echo "::error::Custom rule no-dynamic-add-host is not registered"; exit 1; }
+
+      - name: Run ansible-lint
+        # Runs every enabled rule, including the custom one. To run ONLY the
+        # custom rule, add:  -t no-dynamic-add-host
+        run: ansible-lint --sarif-file ansible-lint.sarif
+
+      - name: Upload SARIF to GitHub code scanning
+        # always(): publish the findings even (especially) when linting failed.
+        # Code scanning is available on public repositories, and on private
+        # repositories with GitHub Code Security. Remove this step otherwise.
+        if: always() && hashFiles('ansible-lint.sarif') != ''
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3  # v4.39.6
+        with:
+          sarif_file: ansible-lint.sarif
+          category: ansible-lint

@@ -37,6 +37,7 @@ class NoDynamicAddHostRule(AnsibleLintRule):
     severity = "MEDIUM"
     tags = ["security", "inventory"]
     version_added = "1.0.0"
+    version_changed = "1.0.0"
 
     def matchtask(
         self,
