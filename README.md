@@ -67,13 +67,26 @@ Ready-to-copy pipeline examples for **GitHub Actions**, **GitLab CI/CD** and **A
 
 ## Requirements
 
-- Python 3.10+
-- `ansible-lint` (installed automatically when installing this package via `pip`)
+- `ansible-lint` 6.22 or newer (tested with 6.22, 24.12, 25.6 and 26.11)
+- Python 3.10+ (for installing with `pip`)
+- `git` (to download the rule)
 - `pytest` (optional, for running the test suite)
 
 ## Installation
 
-Install the package directly from Git using `pip` (this installs the rule into `ansiblelint.rules.custom` so `ansible-lint` discovers it automatically):
+There are two ways to add the rule. Pick the one that matches how you run
+`ansible-lint`:
+
+| Your situation | Use |
+|----------------|-----|
+| A Python virtual environment, a CI job, or a container image you build | [Install with `pip`](#install-with-pip) |
+| An `ansible-lint` that is already installed system-wide or by a package manager (RPM/`dnf`, `apt`, `pipx`, ...) | [Add the rule to an existing `ansible-lint`](#add-the-rule-to-an-existing-ansible-lint) |
+
+### Install with `pip`
+
+Inside a virtual environment, install the package directly from Git. This also
+installs `ansible-lint` if needed, and places the rule in
+`ansiblelint/rules/custom/`, where `ansible-lint` discovers it automatically:
 
 ```bash
 pip install git+https://github.com/hgonzalerh/ansible-lint_rule_indirect_node_counting.git
@@ -95,42 +108,109 @@ pip install -e ".[test]"
 > `ansible-lint`'s automatic discovery, because `ansible-lint` scans the
 > `ansiblelint/rules/custom/` directory on disk and an editable install does not
 > place files there. When developing, either use a regular install
-> (`pip install ".[test]"`) or point `ansible-lint` at the repository with `-r`
-> (see [Without Installing](#without-installing-command-line)).
+> (`pip install ".[test]"`) or point `ansible-lint` at the repository with
+> `-r /path/to/this/repo -R` (see [Option C](#option-c-a-single-run)).
 
-Verify that `ansible-lint` registered the rule:
+Then [verify the installation](#verify-the-installation).
+
+### Add the rule to an existing `ansible-lint`
+
+Use this when `ansible-lint` is already installed system-wide (for example from
+an RPM) and you want to add this rule to the checks you already run. It needs
+no root access and does not touch the installed `ansible-lint`.
+
+> **Do not use `pip install` on top of a system/RPM `ansible-lint`.**
+> `pip install --user` is not discovered (automatic discovery only looks next to
+> `ansible-lint`'s own files), and it also installs a second copy of
+> `ansible-lint` in your home directory that silently takes over from the
+> system one. `sudo pip install` writes into files owned by the package manager.
+
+**Step 1: download the rule** to a permanent location:
 
 ```bash
-ansible-lint -L | grep no-dynamic-add-host
+mkdir -p ~/.local/share/ansible-lint-rules
+git clone https://github.com/hgonzalerh/ansible-lint_rule_indirect_node_counting.git \
+    ~/.local/share/ansible-lint-rules/no_dynamic_add_host
 ```
+
+**Step 2: tell `ansible-lint` about it**, using one of these options.
+
+#### Option A: all your projects (recommended)
+
+Add this line to `~/.bashrc` (or `~/.zshrc`), then open a new terminal:
+
+```bash
+export ANSIBLE_LINT_CUSTOM_RULESDIR="$HOME/.local/share/ansible-lint-rules"
+```
+
+From then on, a plain `ansible-lint` runs the built-in rules **plus** this one,
+in every project. Point the variable at the **parent** folder
+(`ansible-lint-rules`): `ansible-lint` loads every rule folder inside it, so
+you can add other custom rules there too.
+
+#### Option B: one project, shared with the team
+
+Add this to the project's `.ansible-lint` file, alongside any settings already
+there:
+
+```yaml
+---
+rulesdir:
+  - ~/.local/share/ansible-lint-rules/no_dynamic_add_host
+use_default_rules: true
+```
+
+Everyone who lints the project needs to have done Step 1 at the same path.
+
+#### Option C: a single run
+
+```bash
+ansible-lint -r ~/.local/share/ansible-lint-rules/no_dynamic_add_host -R playbook.yml
+```
+
+> **Keep the built-in rules.** On its own, `-r` (or `rulesdir`) **replaces**
+> `ansible-lint`'s built-in rules, so only this rule would run and every other
+> check would be silently switched off. Always pair `-r` with `-R`, and
+> `rulesdir` with `use_default_rules: true`, as shown above.
+
+**To update the rule later:**
+
+```bash
+git -C ~/.local/share/ansible-lint-rules/no_dynamic_add_host pull
+```
+
+To remove it, delete the folder and remove the `export` line or the
+`.ansible-lint` entries.
+
+### Verify the installation
+
+```bash
+ansible-lint --nocolor -L | grep no-dynamic-add-host
+```
+
+The expected output is
+`- no-dynamic-add-host Usage of add_host likely creates new managed nodes in memory.`
+(with Option C, add the same `-r ... -R` flags to this command).
 
 ## Usage
 
-### Automatic Discovery (Recommended)
-
-When installed via `pip`, the rule is enabled automatically alongside the built-in rules. Run `ansible-lint` as usual:
+Once the rule is installed or configured as above, run `ansible-lint` as usual.
+The rule runs alongside the built-in rules:
 
 ```bash
 ansible-lint playbook.yml
 ```
 
-### Without Installing (Command Line)
+Any `add_host` task whose `name` (or `hostname`) is not exactly
+`{{ inventory_hostname }}` is reported as `no-dynamic-add-host`.
 
-If you prefer not to install the package, pass the repository directory to `ansible-lint` using the `-r` flag:
+| To... | Do this |
+|-------|---------|
+| Allow one specific task | Add `# noqa: no-dynamic-add-host` at the end of the task's first line, e.g. `- name: Provision temporary bastion  # noqa: no-dynamic-add-host` |
+| Report it as a warning instead of a failure | Add `warn_list: [no-dynamic-add-host]` to `.ansible-lint` |
+| Run only this rule | `ansible-lint -t no-dynamic-add-host` |
 
-```bash
-ansible-lint -r /path/to/this/repo playbook.yml
-```
-
-### Without Installing (`.ansible-lint`)
-
-Alternatively, add the repository path to `rulesdir` in your project's `.ansible-lint` configuration file:
-
-```yaml
----
-rulesdir:
-  - /path/to/this/repo
-```
+For CI pipelines that enforce the rule, see [`ci-examples/`](ci-examples/README.md).
 
 ## Running Tests
 
